@@ -17,12 +17,16 @@ User message
    │                         → best match if confidence ≥ threshold
    │ (low confidence)
    ▼
-[3] LLM FALLBACK (optional) ──► only runs if OPENAI_API_KEY or ANTHROPIC_API_KEY
-   │                             is set; uses top FAQs as context (RAG-lite)
-   │ (no key / fails)
+[3] LOCAL LLM FALLBACK ──► small open-source model (Qwen2.5-0.5B-Instruct)
+   │                        runs on YOUR computer — no API key, no internet
+   │                        needed after the first download (~1GB, one-time)
+   │ (fails / disabled)
    ▼
 [4] Default fallback message
 ```
+
+No API key, no billing, no internet dependency after setup — everything
+runs locally on your machine.
 
 ## 📁 Files
 
@@ -51,16 +55,11 @@ streamlit run app_web.py
 ```
 This opens a browser chat UI at `http://localhost:8501`.
 
-### 4. (Optional) Enable LLM fallback
-Only needed if you want smarter answers for questions not in `faqs.json`.
-```bash
-# Windows (PowerShell)
-$env:OPENAI_API_KEY="your-key-here"
-
-# Mac/Linux
-export OPENAI_API_KEY="your-key-here"
-```
-If no key is set, the bot still works perfectly using rules + NLP only.
+### 4. First time asking a question outside faqs.json
+The first time the local model is needed, it will automatically download
+(~1GB, one time only) and then run fully offline from then on. This may take
+a minute or two the very first time — subsequent runs are instant since it's
+cached on your computer.
 
 ## ✏️ Customizing FAQs
 Edit `faqs.json` — each entry needs `intent`, `question`, and `answer`. Add as
@@ -80,7 +79,7 @@ git push -u origin main
 
 ## ✅ Deliverables covered
 - Python setup ✔
-- Rules + NLP hybrid logic (with optional LLM API integration) ✔
+- Rules + NLP hybrid logic (with local open-source LLM fallback, no API key) ✔
 - Intent-matching / query-detection code ✔
-- FAQ response generation logic (RAG-lite when LLM key is present) ✔
+- FAQ response generation logic (RAG-lite using local LLM as context-grounded fallback) ✔
 - Working prototype: terminal script **and** hosted Streamlit demo ✔

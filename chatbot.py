@@ -4,13 +4,14 @@ Prototype Chatbot - Core Logic
 Hybrid architecture:
   1. RULE-BASED layer      -> handles greetings, thanks, goodbye, small talk instantly (no ML needed)
   2. NLP / INTENT MATCHING -> TF-IDF + Cosine Similarity to find the closest matching FAQ
-  3. LLM FALLBACK (optional) -> if an OpenAI or Anthropic API key is set as an environment
-                                variable, and the FAQ match confidence is low, the LLM is
-                                used to generate a more natural answer (RAG-lite: we pass
-                                the closest FAQs as context so the LLM stays grounded).
+  3. LOCAL LLM FALLBACK    -> if the FAQ match confidence is low, a small open-source model
+                              (Qwen2.5-0.5B-Instruct) running directly on this computer
+                              generates a more natural answer (RAG-lite: the closest FAQs
+                              are passed in as context so the model stays grounded).
+                              No API key needed, no internet needed after first download.
 
-This design means the bot WORKS EVEN WITHOUT ANY API KEY (pure rules + NLP),
-which makes it safe and reliable for a live demo / submission.
+This design means the bot WORKS EVEN WITHOUT INTERNET after setup (pure rules + NLP +
+local model), which makes it safe and reliable for a live demo / submission.
 
 Run:
     python chatbot.py
@@ -29,12 +30,19 @@ from sklearn.metrics.pairwise import cosine_similarity
 # 1. CONFIG
 # ---------------------------------------------------------------------------
 FAQ_FILE = os.path.join(os.path.dirname(__file__), "faqs.json")
-CONFIDENCE_THRESHOLD = 0.30       # below this -> fallback / "I don't know" message
+CONFIDENCE_THRESHOLD = 0.35       # below this -> fallback / "I don't know" message
 BOT_NAME = "AssistBot"
 
-# Optional LLM support - the bot works fine even if these are not set.
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+# ---------------------------------------------------------------------------
+# LOCAL LLM CONFIG (no API key needed!)
+# ---------------------------------------------------------------------------
+# We use a small open-source model that runs directly on your computer's CPU.
+# No API key, no internet required after the first download, and no cost.
+# Model size: ~1GB download (one-time only, cached automatically after that).
+ENABLE_LOCAL_LLM = True
+LOCAL_MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"  # small (0.5B params) -> fast on CPU
+
+_local_pipeline = None  # loaded lazily, only once, the first time it's needed
 
 
 # ---------------------------------------------------------------------------
@@ -64,6 +72,10 @@ RULE_INTENTS = {
         "patterns": ["thanks", "thank you", "shukriya", "thanx"],
         "responses": ["You're welcome! Is there anything else I can help with?"],
     },
+    "small_talk": {
+        "patterns": ["how are you", "whats up", "what's up", "how are things", "hows it going", "how's it going"],
+        "responses": ["I'm doing great, thanks for asking! How can I help you today?"],
+    },
     "bot_identity": {
         "patterns": ["who are you", "what are you", "your name"],
         "responses": [f"I'm {BOT_NAME}, a prototype support chatbot built to answer your FAQs."],
@@ -90,7 +102,7 @@ class FAQEngine:
             self.faqs = json.load(f)
 
         self.questions = [clean_text(item["question"]) for item in self.faqs]
-        self.vectorizer = TfidfVectorizer()
+        self.vectorizer = TfidfVectorizer(stop_words="english")
         self.question_vectors = self.vectorizer.fit_transform(self.questions)
 
     def find_best_match(self, user_text: str):
@@ -113,11 +125,25 @@ class FAQEngine:
 # ---------------------------------------------------------------------------
 # 5. OPTIONAL LLM FALLBACK (used only if API key present AND confidence is low)
 # ---------------------------------------------------------------------------
+def get_local_llm():
+    """Loads the local model into memory the first time it's needed, then reuses it."""
+    global _local_pipeline
+    if _local_pipeline is None:
+        from transformers import pipeline
+        print("[info] Loading local model for the first time (may take a minute)...")
+        _local_pipeline = pipeline(
+            "text-generation",
+            model=LOCAL_MODEL_NAME,
+            device_map="cpu",
+        )
+    return _local_pipeline
+
+
 def llm_fallback_response(user_text: str, context_faqs) -> str:
     """
-    Calls OpenAI or Anthropic API to generate a grounded answer using the
-    closest FAQs as context (simple RAG-lite pattern). Falls back gracefully
-    if no key is configured or the call fails.
+    Generates a grounded answer using a small local LLM (no API key needed),
+    using the closest FAQs as context (simple RAG-lite pattern). Falls back
+    gracefully if the model isn't available or the call fails.
     """
     context = "\n".join([f"- Q: {c['question']}\n  A: {c['answer']}" for c, _ in context_faqs])
 
@@ -131,30 +157,20 @@ def llm_fallback_response(user_text: str, context_faqs) -> str:
     )
 
     try:
-        if ANTHROPIC_API_KEY:
-            import anthropic
-            client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
-            resp = client.messages.create(
-                model="claude-3-5-haiku-20241022",
-                max_tokens=300,
-                messages=[{"role": "user", "content": prompt}],
-            )
-            return resp.content[0].text.strip()
+        pipe = get_local_llm()
+        messages = [{"role": "user", "content": prompt}]
+        output = pipe(messages, max_new_tokens=150, do_sample=False)
 
-        elif OPENAI_API_KEY:
-            from openai import OpenAI
-            client = OpenAI(api_key=OPENAI_API_KEY)
-            resp = client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=300,
-            )
-            return resp.choices[0].message.content.strip()
+        generated = output[0]["generated_text"]
+        # Newer transformers versions return the full chat history as a list of messages;
+        # older versions return a plain string. Handle both.
+        if isinstance(generated, list):
+            return generated[-1]["content"].strip()
+        return generated.strip()
 
     except Exception as e:
-        print(f"[warning] LLM fallback failed ({e}); using rule/NLP fallback instead.")
-
-    return None
+        print(f"[warning] Local LLM fallback failed ({e}); using rule/NLP fallback instead.")
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -172,8 +188,8 @@ def get_bot_response(user_text: str, faq_engine: FAQEngine) -> str:
     if score >= CONFIDENCE_THRESHOLD:
         return best_faq["answer"]
 
-    # Step 3: optional LLM fallback (only triggers if a key is configured)
-    if OPENAI_API_KEY or ANTHROPIC_API_KEY:
+    # Step 3: optional local LLM fallback (no API key needed)
+    if ENABLE_LOCAL_LLM:
         llm_answer = llm_fallback_response(user_text, top_matches)
         if llm_answer:
             return llm_answer

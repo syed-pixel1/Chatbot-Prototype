@@ -55,6 +55,11 @@
     "answer": "To delete your account, please contact our support team through the Help Center; account deletion requires identity verification."
   },
   {
+    "intent": "shipping",
+    "question": "Can I change my delivery address after placing an order?",
+    "answer": "Yes, you can update your delivery address within 1 hour of placing the order by going to 'My Orders' > 'Edit Address'. After that, please contact support for changes."
+  },
+  {
     "intent": "contact",
     "question": "How can I contact customer support?",
     "answer": "You can reach us via the Help Center chat, email at support@example.com, or call our helpline between 9 AM - 6 PM."
