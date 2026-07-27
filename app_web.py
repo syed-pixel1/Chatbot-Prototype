@@ -9,6 +9,9 @@ optional LLM fallback) so the "brain" of the bot is identical between the
 terminal script and the web demo.
 """
 
+import os
+os.environ["STREAMLIT_SERVER_FILE_WATCHER_TYPE"] = "none"
+
 import streamlit as st
 from chatbot import FAQEngine, get_bot_response, BOT_NAME, FAQ_FILE
 
