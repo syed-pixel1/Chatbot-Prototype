@@ -1,0 +1,62 @@
+[
+  {
+    "intent": "order_status",
+    "question": "How can I check my order status?",
+    "answer": "You can check your order status by logging into your account and visiting the 'My Orders' section. You'll also receive email updates at every stage."
+  },
+  {
+    "intent": "order_status",
+    "question": "Where is my package?",
+    "answer": "Your package tracking details are available under 'My Orders' > 'Track Order'. If it's delayed beyond the estimated date, please contact support with your order ID."
+  },
+  {
+    "intent": "return_policy",
+    "question": "What is your return policy?",
+    "answer": "We offer a 7-day return policy from the date of delivery. Items must be unused and in original packaging."
+  },
+  {
+    "intent": "return_policy",
+    "question": "Can I return a used product?",
+    "answer": "Used products are generally not eligible for return unless they are defective or damaged. Please contact support for defective item returns."
+  },
+  {
+    "intent": "refund",
+    "question": "When will I get my refund?",
+    "answer": "Refunds are processed within 5-7 business days after we receive and inspect the returned item."
+  },
+  {
+    "intent": "payment",
+    "question": "What payment methods do you accept?",
+    "answer": "We accept credit/debit cards, UPI, net banking, and cash on delivery in select locations."
+  },
+  {
+    "intent": "payment",
+    "question": "Is cash on delivery available?",
+    "answer": "Yes, Cash on Delivery is available for orders under Rs. 20,000 in most serviceable areas."
+  },
+  {
+    "intent": "shipping",
+    "question": "How long does shipping take?",
+    "answer": "Standard shipping takes 3-5 business days. Express shipping is available at checkout and takes 1-2 business days."
+  },
+  {
+    "intent": "shipping",
+    "question": "Do you ship internationally?",
+    "answer": "Currently we only ship within the country. International shipping is not supported yet."
+  },
+  {
+    "intent": "account",
+    "question": "How do I reset my password?",
+    "answer": "Click 'Forgot Password' on the login page and follow the instructions sent to your registered email."
+  },
+  {
+    "intent": "account",
+    "question": "How do I delete my account?",
+    "answer": "To delete your account, please contact our support team through the Help Center; account deletion requires identity verification."
+  },
+  {
+    "intent": "contact",
+    "question": "How can I contact customer support?",
+    "answer": "You can reach us via the Help Center chat, email at support@example.com, or call our helpline between 9 AM - 6 PM."
+  }
+]
